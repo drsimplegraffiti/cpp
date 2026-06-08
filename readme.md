@@ -1,6 +1,10 @@
 Source: https://www.stroustrup.com/
 REFERENCE: https://www.cplusplus.com/reference
 For Graphics code: you need Qt graphics/GUI systems
+https://learncpp.com/
+Project based learning C++
+onlinegdb.com
+pythontutor.com/cpp.html
 
 
 C++: Middle level language
@@ -195,6 +199,9 @@ int main() {
   cout << pairlist[0].second << "\n";
 
   // loop through
+// auto tells the compiler to figure out the type automatically.
+// without & — copies each pair on every iteration (expensive for strings)
+// with & — reference to the actual element, no copy
   for (auto &pair : pairlist) {
     cout << pair.first << " is " << pair.second << " years old" << "\n";
   }
@@ -229,6 +236,93 @@ int main() {
 
   // NOTE: remainder will be lost if you are dividing integers
   cout << "students is now: " << students << "\n";
+}
+```
+
+### Get the type of a data
+```c
+#include <iostream>
+#include <typeinfo>
+#include <string>
+
+int main() {
+    int a = 5;
+    double b = 3.14;
+    std::string c = "hello";
+    auto d = 42;
+
+    std::cout << typeid(a).name() << "\n";  // i  (int)
+    std::cout << typeid(b).name() << "\n";  // d  (double)
+    std::cout << typeid(c).name() << "\n";  // NSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE (string)
+    std::cout << typeid(d).name() << "\n";  // i  (int)
+}
+```
+
+### Or just use if constexpr for cleaner type checking at compile time:
+```c
+#include <type_traits>
+
+template <typename T>
+void checkType(T val) {
+    if constexpr (std::is_same_v<T, int>)
+        std::cout << "int\n";
+    else if constexpr (std::is_same_v<T, double>)
+        std::cout << "double\n";
+    else if constexpr (std::is_same_v<T, std::string>)
+        std::cout << "string\n";
+    else
+        std::cout << "unknown\n";
+}
+
+int main() {
+    checkType(42);           // int
+    checkType(3.14);         // double
+    checkType(std::string("hello")); // string
+}
+```
+
+### Best method
+NOTE: constexpr means evaluated at compile time — the value or function is computed before the program even runs.
+```c
+#include <iostream>
+#include <type_traits>
+#include <string>
+using std::cout;
+
+// ─── option 1: return a string from checkType ─────────────────────────────────
+template <typename T>
+std::string checkType(T val) {
+    if constexpr (std::is_same_v<T, int>)         return "int";
+    else if constexpr (std::is_same_v<T, double>) return "double";
+    else if constexpr (std::is_same_v<T, std::string>) return "string";
+    else                                           return "unknown";
+}
+
+// ─── option 2: check type directly with is_same_v ────────────────────────────
+template <typename T>
+void process(T val) {
+    if constexpr (std::is_same_v<T, std::string>) {
+        cout << "it's a string: " << val << "\n";
+    } else if constexpr (std::is_same_v<T, int>) {
+        cout << "it's an int: " << val << "\n";
+    }
+}
+
+int main() {
+    // option 1
+    if (checkType(std::string("hey")) == "string") {
+        cout << "hmmmm\n";  // works now
+    }
+
+    cout << checkType(42)                   << "\n";  // int
+    cout << checkType(3.14)                 << "\n";  // double
+    cout << checkType(std::string("hello")) << "\n";  // string
+
+    // option 2
+    process(std::string("hey"));  // it's a string: hey
+    process(42);                  // it's an int: 42
+
+    return 0;
 }
 ```
 
