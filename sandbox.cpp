@@ -7,7 +7,7 @@ int main() {
 
     // ─── copy — copies chars into a char buffer ───────────────────────────
     char buffer[10] = {};           // destination buffer
-    name.copy(buffer, 5, 0);        // copy 5 chars starting at index 0
+    name.copy(buffer, 4, 0);        // copy 5 chars starting at index 0
     std::cout << buffer << "\n";    // james
 
     // ─── assign — replace entire string ──────────────────────────────────
