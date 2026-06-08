@@ -1,42 +1,30 @@
+
 #include <iostream>
-#include <type_traits>
 #include <string>
-using std::cout;
-
-// ─── option 1: return a string from checkType ─────────────────────────────────
-template <typename T>
-std::string checkType(T val) {
-    if constexpr (std::is_same_v<T, int>)         return "int";
-    else if constexpr (std::is_same_v<T, double>) return "double";
-    else if constexpr (std::is_same_v<T, char>) return "char";
-    else if constexpr (std::is_same_v<T, std::string>) return "string";
-    else                                           return "unknown";
-}
-
-// ─── option 2: check type directly with is_same_v ────────────────────────────
-template <typename T>
-void process(T val) {
-    if constexpr (std::is_same_v<T, std::string>) {
-        cout << "it's a string: " << val << "\n";
-    } else if constexpr (std::is_same_v<T, int>) {
-        cout << "it's an int: " << val << "\n";
-    }
-}
 
 int main() {
-    // option 1
+    std::string name = "james";
 
-  if (checkType('A') == "char") {
-        cout << "it's a char\n";
-    }
+    // ─── copy — copies chars into a char buffer ───────────────────────────
+    char buffer[10] = {};           // destination buffer
+    name.copy(buffer, 5, 0);        // copy 5 chars starting at index 0
+    std::cout << buffer << "\n";    // james
 
-    cout << checkType(42)                   << "\n";  // int
-    cout << checkType(3.14)                 << "\n";  // double
-    cout << checkType(std::string("hello")) << "\n";  // string
+    // ─── assign — replace entire string ──────────────────────────────────
+    name.assign("bame");
+    std::cout << name << "\n";      // bame
 
-    // option 2
-    process(std::string("hey"));  // it's a string: hey
-    process(42);                  // it's an int: 42
+    // ─── replace — replace part of string ────────────────────────────────
+    name = "james fuller";
+    name.replace(0, 5, "bame");     // replace 5 chars at index 0
+    std::cout << name << "\n";      // bame fuller
+
+    // ─── copy constructor — copy one string to another ────────────────────
+    std::string original = "james";
+    std::string copy = original;    // copy of original
+    copy.assign("bame");
+    std::cout << original << "\n";  // james — unchanged
+    std::cout << copy     << "\n";  // bame
 
     return 0;
 }

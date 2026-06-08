@@ -294,6 +294,7 @@ template <typename T>
 std::string checkType(T val) {
     if constexpr (std::is_same_v<T, int>)         return "int";
     else if constexpr (std::is_same_v<T, double>) return "double";
+    else if constexpr (std::is_same_v<T, char>) return "char";
     else if constexpr (std::is_same_v<T, std::string>) return "string";
     else                                           return "unknown";
 }
@@ -312,6 +313,11 @@ int main() {
     // option 1
     if (checkType(std::string("hey")) == "string") {
         cout << "hmmmm\n";  // works now
+    }
+    
+
+  if (checkType('A') == "char") {
+        cout << "it's a char\n";
     }
 
     cout << checkType(42)                   << "\n";  // int
@@ -397,6 +403,115 @@ int main() {
 }
 ```
 
+
+### fixed-width integer limits from <climits> / <cstdint
+```c
+#include <iostream>
+#include <climits>
+#include <cstdint>
+
+int main() {
+    // ─── 8-bit ────────────────────────────────────────────────────────────
+    std::cout << INT8_MIN  << "\n";   // -128
+    std::cout << INT8_MAX  << "\n";   //  127
+    std::cout << UINT8_MAX << "\n";   //  255
+
+    // ─── 16-bit ───────────────────────────────────────────────────────────
+    std::cout << INT16_MIN  << "\n";  // -32768
+    std::cout << INT16_MAX  << "\n";  //  32767
+    std::cout << UINT16_MAX << "\n";  //  65535
+
+    // ─── 32-bit ───────────────────────────────────────────────────────────
+    std::cout << INT32_MIN  << "\n";  // -2147483648
+    std::cout << INT32_MAX  << "\n";  //  2147483647
+    std::cout << UINT32_MAX << "\n";  //  4294967295
+
+    // ─── 64-bit ───────────────────────────────────────────────────────────
+    std::cout << INT64_MIN  << "\n";  // -9223372036854775808
+    std::cout << INT64_MAX  << "\n";  //  9223372036854775807
+    std::cout << UINT64_MAX << "\n";  //  18446744073709551615
+
+    // ─── classic limits (platform dependent) ─────────────────────────────
+    std::cout << INT_MIN   << "\n";   // -2147483648  (usually 32-bit)
+    std::cout << INT_MAX   << "\n";   //  2147483647
+    std::cout << LONG_MAX  << "\n";   //  platform dependent
+    std::cout << LLONG_MAX << "\n";   //  64-bit max
+
+    return 0;
+}
+```
+
+
+### Usage
+```c
+#include <iostream>
+#include <cstdint>
+#include <climits>
+#include <stdexcept>
+
+// ─── 1. guard against overflow ────────────────────────────────────────────────
+void deposit(int32_t balance, int32_t amount) {
+    if (amount > INT32_MAX - balance) {
+        throw std::overflow_error("deposit would overflow balance");
+    }
+    balance += amount;
+    std::cout << "balance: " << balance << "\n";
+}
+
+// ─── 2. validate input range ──────────────────────────────────────────────────
+void setAge(int8_t age) {
+    if (age < 0 || age > INT8_MAX) {
+        throw std::invalid_argument("age out of range");
+    }
+    std::cout << "age: " << (int)age << "\n";
+}
+
+// ─── 3. bitmask / flags with exact size ──────────────────────────────────────
+uint8_t permissions = 0;
+constexpr uint8_t READ    = 1 << 0;  // won't exceed UINT8_MAX
+constexpr uint8_t WRITE   = 1 << 1;
+constexpr uint8_t EXECUTE = 1 << 2;
+
+// ─── 4. loop boundary — avoid infinite loop on unsigned ───────────────────────
+// classic bug — uint8_t wraps at 255 back to 0, loops forever
+// for (uint8_t i = 0; i <= UINT8_MAX; i++) { ... }  // infinite!
+
+// safe — check before increment
+for (uint8_t i = 0; i < UINT8_MAX; i++) {
+    // stops at 254
+}
+
+// ─── 5. sentinel / unset value ────────────────────────────────────────────────
+int32_t userId = INT32_MIN;  // signals "not set"
+if (userId == INT32_MIN) {
+    std::cout << "userId not assigned\n";
+}
+
+// ─── 6. protocol / packet field size (ISO 8583 style) ────────────────────────
+struct TransactionHeader {
+    uint16_t messageType;   // exactly 2 bytes — UINT16_MAX = 65535 message types
+    uint32_t amount;        // exactly 4 bytes — up to 4.2B cents
+    uint8_t  currencyCode;  // exactly 1 byte  — up to 255 currencies
+};
+
+int main() {
+    deposit(1000, 500);
+    setAge(25);
+
+    permissions |= READ | WRITE;
+    std::cout << (int)permissions << "\n";  // 3
+
+    userId = 42;
+    if (userId != INT32_MIN) {
+        std::cout << "userId: " << userId << "\n";
+    }
+
+    TransactionHeader tx = { 0x0200, 100000, 566 };
+    std::cout << tx.amount << "\n";  // 100000 cents = 1000.00
+
+    return 0;
+}
+```
 
 ### Math function
 REFERENCE: https://www.cplusplus.com/reference
@@ -505,6 +620,156 @@ int main() {
   c = sqrt(a + b);
   std::cout << "Hypotenus is : " << c << "\n";
   return 0;
+}
+```
+
+
+### Error handling
+```c
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <optional>
+#include <variant>
+
+// ─── 1. BASIC TRY/CATCH ───────────────────────────────────────────────────────
+void basicExample() {
+    try {
+        throw std::runtime_error("something went wrong");
+    } catch (const std::runtime_error& e) {
+        std::cout << "runtime_error: " << e.what() << "\n";
+    } catch (const std::exception& e) {
+        std::cout << "exception: " << e.what() << "\n";
+    } catch (...) {
+        std::cout << "unknown error\n";  // catches everything else
+    }
+}
+
+
+// ─── 2. STANDARD EXCEPTION TYPES ─────────────────────────────────────────────
+void standardExceptions(int val) {
+    if (val < 0)
+        throw std::invalid_argument("value must be positive");
+
+    if (val > INT32_MAX - 100)
+        throw std::overflow_error("value would overflow");
+
+    if (val == 0)
+        throw std::logic_error("value cannot be zero");
+
+    std::cout << "val: " << val << "\n";
+}
+
+
+// ─── 3. CUSTOM EXCEPTION ─────────────────────────────────────────────────────
+class PaymentException : public std::exception {
+    std::string message;
+    int         code;
+public:
+    PaymentException(std::string msg, int code) : message(msg), code(code) {}
+    const char* what() const noexcept override { return message.c_str(); }
+    int getCode() const { return code; }
+};
+
+void processPayment(double amount) {
+    if (amount <= 0)
+        throw PaymentException("invalid amount", 400);
+    if (amount > 1000000)
+        throw PaymentException("amount exceeds limit", 422);
+
+    std::cout << "payment processed: " << amount << "\n";
+}
+
+
+// ─── 4. NESTED TRY/CATCH — rethrow ───────────────────────────────────────────
+void inner() {
+    throw std::runtime_error("inner error");
+}
+
+void outer() {
+    try {
+        inner();
+    } catch (const std::exception& e) {
+        std::cout << "outer caught: " << e.what() << "\n";
+        throw;  // rethrow — propagate up
+    }
+}
+
+
+// ─── 5. NOEXCEPT — promise not to throw ──────────────────────────────────────
+int add(int a, int b) noexcept {
+    return a + b;  // guaranteed no exception — compiler can optimize
+}
+
+
+// ─── 6. std::optional — return failure without throwing ──────────────────────
+std::optional<int> divide(int a, int b) {
+    if (b == 0) return std::nullopt;  // no value
+    return a / b;
+}
+
+void optionalExample() {
+    auto result = divide(10, 2);
+    if (result.has_value())
+        std::cout << "result: " << result.value() << "\n";  // 5
+    else
+        std::cout << "division failed\n";
+
+    auto bad = divide(10, 0);
+    std::cout << bad.value_or(-1) << "\n";  // -1 — default on nullopt
+}
+
+
+// ─── 7. std::variant — return value or error ─────────────────────────────────
+struct Error { std::string message; int code; };
+
+std::variant<int, Error> safeDivide(int a, int b) {
+    if (b == 0) return Error{"division by zero", 400};
+    return a / b;
+}
+
+void variantExample() {
+    auto result = safeDivide(10, 2);
+    if (std::holds_alternative<int>(result))
+        std::cout << "result: " << std::get<int>(result) << "\n";
+    else {
+        auto err = std::get<Error>(result);
+        std::cout << "error " << err.code << ": " << err.message << "\n";
+    }
+}
+
+
+int main() {
+    // 1. basic
+    basicExample();
+
+    // 2. standard exceptions
+    try { standardExceptions(-1); }
+    catch (const std::invalid_argument& e) { std::cout << e.what() << "\n"; }
+
+    try { standardExceptions(0); }
+    catch (const std::logic_error& e) { std::cout << e.what() << "\n"; }
+
+    // 3. custom exception
+    try { processPayment(-50); }
+    catch (const PaymentException& e) {
+        std::cout << "payment error " << e.getCode() << ": " << e.what() << "\n";
+    }
+
+    // 4. rethrow
+    try { outer(); }
+    catch (const std::exception& e) { std::cout << "main caught: " << e.what() << "\n"; }
+
+    // 5. noexcept
+    std::cout << add(1, 2) << "\n";  // 3 — no exception possible
+
+    // 6. optional
+    optionalExample();
+
+    // 7. variant
+    variantExample();
+
+    return 0;
 }
 ```
 
@@ -752,6 +1017,38 @@ int main() {
 }
 ```
 
+### copy and replace
+```c
+#include <iostream>
+#include <string>
+
+int main() {
+    std::string name = "james";
+
+    // ─── copy — copies chars into a char buffer ───────────────────────────
+    char buffer[10] = {};           // destination buffer
+    name.copy(buffer, 5, 0);        // copy 5 chars starting at index 0
+    std::cout << buffer << "\n";    // james
+
+    // ─── assign — replace entire string ──────────────────────────────────
+    name.assign("bame");
+    std::cout << name << "\n";      // bame
+
+    // ─── replace — replace part of string ────────────────────────────────
+    name = "james fuller";
+    name.replace(0, 5, "bame");     // replace 5 chars at index 0
+    std::cout << name << "\n";      // bame fuller
+
+    // ─── copy constructor — copy one string to another ────────────────────
+    std::string original = "james";
+    std::string copy = original;    // copy of original
+    copy.assign("bame");
+    std::cout << original << "\n";  // james — unchanged
+    std::cout << copy     << "\n";  // bame
+
+    return 0;
+}
+```
 
 ### String method 2
 ```c
