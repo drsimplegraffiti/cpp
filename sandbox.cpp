@@ -8,6 +8,7 @@ template <typename T>
 std::string checkType(T val) {
     if constexpr (std::is_same_v<T, int>)         return "int";
     else if constexpr (std::is_same_v<T, double>) return "double";
+    else if constexpr (std::is_same_v<T, char>) return "char";
     else if constexpr (std::is_same_v<T, std::string>) return "string";
     else                                           return "unknown";
 }
@@ -24,8 +25,9 @@ void process(T val) {
 
 int main() {
     // option 1
-    if (checkType(std::string("hey")) == "string") {
-        cout << "hmmmm\n";  // works now
+
+  if (checkType('A') == "char") {
+        cout << "it's a char\n";
     }
 
     cout << checkType(42)                   << "\n";  // int
